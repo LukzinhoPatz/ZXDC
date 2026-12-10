@@ -200,7 +200,7 @@ function gw(intents){if(!BOT)return;ws=new WebSocket('wss://gateway.discord.gg/?
     else if(p.op===0&&p.t==='MESSAGE_CREATE')onMsg(p.d,!p.d.guild_id);
     else if(p.op===0&&p.t==='GUILD_CREATE'&&!sv.some(x=>x.id===p.d.id)){sv.push({n:p.d.name,id:p.d.id,un:0,cats:null,icon:p.d.icon?`https://cdn.discordapp.com/icons/${p.d.id}/${p.d.icon}.png?size=96`:null});rS()}};
   ws.onclose=ev=>{clearInterval(hb);if(!BOT)return;
-    if(ev.code===4014&&(intents&32768)){toast('Ative Message Content Intent no Developer Portal (Bot). Sem isso não leio o texto dos servidores.');gw(intents&~32768)}
+    if(ev.code===4014&&(intents&32768)){alert('O Discord recusou o Message Content Intent para ESTE token. Abra o Developer Portal na mesma aplicação em que você gerou o token, vá em Bot, ligue Message Content Intent e toque em Save Changes. Enquanto isso o app funciona sem ler o texto dos servidores.');gw(intents&~32768)}
     else if(ev.code===4004)toast('Token recusado pelo Discord.');
     else setTimeout(()=>gw(intents),4000)}}
 function onMsg(d,dm){const m=nm(d),c=d.channel_id;
@@ -243,7 +243,7 @@ function show(m){S.mode=m;$('#vS').classList.toggle('active',m==='S');$('#vD').c
 function rS(){if(!BOT)return;const s=sv[S.srv];
   $('#rail').innerHTML=`<button class="si home" data-h aria-label="Início">${ic('discord')}</button><hr class="sep">`+sv.map((x,i)=>`<button class="si ${i===S.srv?'sel':''}" data-s="${i}" style="${bg(x.n,x.icon)}" aria-label="${esc(x.n)}">${x.icon?'':esc(x.n.slice(0,2))}${x.un?`<span class="badge">${x.un}</span>`:''}</button>`).join('')+`<button class="si add" data-inv aria-label="Convidar bot">${ic('plus')}</button>`;
   if(!s){$('#chs').innerHTML='<p class="empty">O bot não está em nenhum servidor. Toque em + para convidá-lo.</p>';$('#chName').textContent='';$('#sMsgs').innerHTML='';return}
-  $('#chs').innerHTML=`<h3>${esc(s.n)}</h3>`+(s.cats?s.cats.map(([c,l])=>`<div class="cat">${esc(c)}</div>`+l.map(([n,id])=>`<button class="ch ${id===S.ch?'sel':''} ${U[id]?'un2':''}" data-id="${id}" data-n="${esc(n)}">${ic('hash')} ${esc(n)}${U[id]?`<span class="badge" style="margin-left:auto">${U[id]}</span>`:''}</button>`).join('')).join(''):'<p class="empty">Carregando canais…</p>');
+  $('#chs').innerHTML=`<h3>${esc(s.n)}</h3>`+(s.cats?s.cats.map(([c,l])=>`<div class="cat">${esc(c)}</div>`+l.map(([n,id])=>`<button class="ch ${id===S.ch?'sel':''} ${U[id]?'un2':''}" data-id="${id}" data-n="${esc(n)}">${ic('hash')} ${esc(n)}${U[id]?`<span class="badge" style="margin-left:auto">${U[id]}</span>`:''}</button>`).join('')).join(''):'<p class="empty">Carregando canais…</p>')+(s.cats&&!s.cats.some(c=>c[1].length)?`<p class="empty">${s.err?'Erro ao listar canais: '+esc(s.err):'Nenhum canal de texto encontrado. Canais de voz e fórum não aparecem.'}</p>`:'');
   $('#chName').textContent=S.ch?'# '+S.cn:'Selecione um canal'}
 $('#rail').onclick=e=>{if(e.target.closest('[data-inv]')){window.open(`https://discord.com/oauth2/authorize?client_id=${BOT.id}&scope=bot&permissions=3214336`,'_blank');return}
   if(e.target.closest('[data-h]')){S.dm=null;show('S');rF();return}
@@ -256,7 +256,7 @@ async function loadGuild(i){const s=sv[i];rS();
     s.cats=[];if(no.length)s.cats.push(['Canais',no]);
     Object.values(cm).sort((a,b)=>a.p-b.p).forEach(c=>c.l.length&&s.cats.push([c.n,c.l]));
     if(!s.cats.length)s.cats=[['Canais',[]]]}
-   catch(e){s.cats=[['Canais',[]]];toast('Não listei os canais: '+e.message)}}
+   catch(e){s.cats=[['Canais',[]]];s.err=e.message}}
   if(i!==S.srv)return;const first=s.cats.flatMap(c=>c[1])[0];
   if(first)selChan(first[1],first[0]);else rS()}
 async function selChan(id,n){S.ch=id;S.cn=n;U[id]=0;calcUn();rS();$('#sMsgs').innerHTML='<p class="empty" style="margin:auto">Carregando…</p>';
