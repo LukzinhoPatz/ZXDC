@@ -205,8 +205,9 @@ const avStyle=n=>`background:linear-gradient(135deg,hsl(${hue(n)} 70% 55%),hsl($
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const now=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2200)}
-const av=(n,c='')=>`<div class="av ${c}" style="${avStyle(n)}">${esc(n[0].toUpperCase())}</div>`;
-const avs=(n,st,c='')=>`<div class="av ${c}" style="${avStyle(n)}">${esc(n[0].toUpperCase())}<i class="dot ${st}"></i></div>`;
+const av=(n,c='')=>{const u=imgFor[n];return `<div class="av ${c}" style="${u?`background-image:url('${u}');background-size:cover;background-position:center`:avStyle(n)}">${u?'':esc(n[0].toUpperCase())}</div>`};
+const avs=(n,st,c='')=>{const u=imgFor[n];return `<div class="av ${c}" style="${u?`background-image:url('${u}');background-size:cover;background-position:center`:avStyle(n)}">${u?'':esc(n[0].toUpperCase())}<i class="dot ${st}"></i></div>`};
+const imgFor={};
 
 /* ===== DADOS (demonstração) ===== */
 let me={name:'Você',id:null};
@@ -276,7 +277,7 @@ $('#dSend').onclick=sendDM;$('#dIn').onkeydown=e=>e.key==='Enter'&&sendDM();
 
 /* ===== SERVIDORES ===== */
 function renderServer(){const s=servers[S.srv];
-  $('#rail').innerHTML=`<button class="si home" data-home aria-label="Início">${ic('discord')}</button><hr class="sep">`+servers.map((x,i)=>`<button class="si ${i===S.srv?'sel':''}" data-s="${i}" style="${avStyle(x.n)}" aria-label="${esc(x.n)}">${esc(x.n.slice(0,2))}${x.un?`<span class="badge">${x.un}</span>`:''}</button>`).join('');
+  $('#rail').innerHTML=`<button class="si home" data-home aria-label="Início">${ic('discord')}</button><hr class="sep">`+servers.map((x,i)=>`<button class="si ${i===S.srv?'sel':''}" data-s="${i}" style="${x.icon?`background-image:url('${x.icon}');background-size:cover;background-position:center`:avStyle(x.n)}" aria-label="${esc(x.n)}">${x.icon?'':esc(x.n.slice(0,2))}${x.un?`<span class="badge">${x.un}</span>`:''}</button>`).join('');
   $('#chs').innerHTML=`<h3>${esc(s.n)}${ic('chev')}</h3>`+s.cats.map(([c,chs])=>`<div class="cat">${c}</div>`+chs.map(([n,k,u])=>`<button class="ch ${k==='t'&&n===S.ch?'sel':''} ${u?'un2':''}" data-c="${esc(n)}" data-k="${k}">${ic(k==='t'?'hash':'speaker')} ${esc(n)}${u?`<span class="badge">${u}</span>`:''}</button>${S.voice===s.n+n?`<div class="vp"><i class="dot online" style="position:static;display:inline-block;width:10px;height:10px;border:0"></i> ${esc(me.name)} (conectado)</div>`:''}`).join('')).join('')+`<div class="up">${avs(me.name,'online','s')}<div><b>${esc(me.name)}</b><small>Online</small></div><span class="sp"></span><button data-t="mic">${ic('mic')}</button><button data-t="head">${ic('head')}</button><button data-t="cog">${ic('cog')}</button></div>`;
   $('#chName').textContent='# '+S.ch;
   $('#mem').innerHTML=`<div class="cat">Membros — ${s.mem.length+1}</div>`+[[me.name,'online'],...s.mem].map(([n,st])=>`<div class="mi">${avs(n,st,'s')}<span>${esc(n)}</span></div>`).join('');
@@ -323,7 +324,8 @@ async function tryToken(){const m=location.hash.match(/access_token=([^&]+)/);if
   const t=m[1];history.replaceState(null,'',location.pathname);
   try{const u=await api('/users/@me',t),g=await api('/users/@me/guilds',t);
     me={name:u.global_name||u.username,id:u.id};
-    if(g.length)servers.splice(0,servers.length,...g.slice(0,12).map(x=>({n:x.name,un:0,cats:[['Canais (só via bot)',[['geral','t',0]]]],mem:[],msgs:{geral:[['Sistema','Servidor real carregado. Ler/enviar mensagens exige um bot autorizado no servidor; aqui o chat é local.','—']]}})));
+    if(u.avatar)imgFor[me.name]=`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.${u.avatar.startsWith('a_')?'gif':'png'}?size=128`;
+    if(g.length)servers.splice(0,servers.length,...g.slice(0,12).map(x=>({n:x.name,un:0,icon:x.icon?`https://cdn.discordapp.com/icons/${x.id}/${x.icon}.${x.icon.startsWith('a_')?'gif':'png'}?size=128`:null,cats:[['Canais (só via bot)',[['geral','t',0]]]],mem:[],msgs:{geral:[['Sistema','Servidor real carregado. O Discord só libera a lista de canais e mensagens para um bot dentro do servidor — não existe permissão de login de usuário para isso. Icône e nome aqui são reais; o chat abaixo é demonstrativo.','—']]}})));
     S.srv=0;S.ch='geral';$('#login').remove();start(true);toast('Conectado como '+me.name);return true}
   catch(e){$('#login').remove();start(false);toast('Este endereço não consegue falar com a API do Discord. Abra a página pelo link do GitHub Pages para o login real funcionar.');return false}}
 if(/claudeusercontent\.com$/.test(location.hostname)){
