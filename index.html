@@ -13,12 +13,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{font:inherit;color:inherit;border:0;outline:0;background:none}
 ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#444a66;border-radius:4px}
 /* ===== CENA 3D ===== */
-#stage{position:fixed;inset:0;perspective:1500px;display:flex;align-items:center;justify-content:center}
-#fit{width:1180px;height:680px;flex:none;transform-origin:center}
+#stage{position:fixed;inset:0;perspective:1400px;display:flex;align-items:center;justify-content:center}
+#fit{width:1180px;height:680px;flex:none;transform-origin:center;transform-style:preserve-3d}
+#floor{position:absolute;left:50%;top:50%;width:2600px;height:1500px;margin:-750px 0 0 -1300px;background:repeating-linear-gradient(0deg,#8f6fff22 0 1px,#0000 1px 70px),repeating-linear-gradient(90deg,#8f6fff22 0 1px,#0000 1px 70px),radial-gradient(ellipse at center,#2a2458 0%,#120e2a 70%);-webkit-mask-image:radial-gradient(ellipse at center,#000 35%,transparent 72%);mask-image:radial-gradient(ellipse at center,#000 35%,transparent 72%);pointer-events:none}
 #rig{width:100%;height:100%;position:relative;transform-style:preserve-3d;will-change:transform}
-.panel{position:absolute;top:0;height:100%;background:var(--panel);border-radius:34px;box-shadow:0 40px 80px #0008,0 0 0 1px #ffffff12 inset;backdrop-filter:blur(14px);overflow:hidden;display:flex;flex-direction:column}
-#pL{left:0;width:420px;transform:translateZ(30px) rotateY(14deg);transform-origin:right}
-#pR{left:440px;width:740px;transform:translateZ(0) rotateY(-5deg);transform-origin:left}
+.panel{position:absolute;top:0;height:100%;background:var(--panel);border-radius:34px;box-shadow:0 40px 80px #0008,0 0 0 1px #ffffff12 inset;backdrop-filter:blur(14px);overflow:hidden;display:flex;flex-direction:column;transform-style:preserve-3d}
+.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,#1a1b2e,#07070f);transform:translateZ(-22px);z-index:-1;box-shadow:0 0 50px #000a}
+#pL{left:0;width:420px;transform:translateZ(60px) rotateY(16deg);transform-origin:right}
+#pR{left:440px;width:740px;transform:translateZ(10px) rotateY(-6deg);transform-origin:left}
 /* ===== AMIGOS ===== */
 .ph{padding:22px 24px 8px;font-size:26px;font-weight:700}
 .tools{display:flex;gap:10px;padding:8px 20px 12px;align-items:center}
@@ -164,7 +166,7 @@ input{font:inherit;color:inherit;border:0;outline:0;background:none}
   <p class="fine">Amigos e mensagens diretas aparecem como demonstração: a API oficial do Discord não libera isso para contas pessoais.</p>
 </div></div>
 
-<div id="stage"><div id="fit"><div id="rig">
+<div id="stage"><div id="fit"><div id="floor"></div><div id="rig">
   <section class="panel" id="pL">
     <div class="ph">Amigos</div>
     <div class="tools">
@@ -414,7 +416,7 @@ function fit(){const s=Math.min(innerWidth/1260,innerHeight/760);$('#fit').style
 addEventListener('resize',fit);fit();
 
 /* ===== GIROSCÓPIO + TOQUE ===== */
-const LIM=16;let tx=0,ty=0,cx=0,cy=0,gyroOn=false,base=null,drag=null;
+const LIM=45;let tx=0,ty=0,cx=0,cy=0,gyroOn=false,base=null,drag=null;
 const clamp=(v,a)=>Math.max(-a,Math.min(a,v));
 function onOri(e){if(e.gamma==null)return;if(!base)base={g:e.gamma,b:e.beta};
   tx=clamp((e.gamma-base.g)*.5,LIM);ty=clamp(-(e.beta-base.b)*.5,LIM)}
@@ -431,8 +433,10 @@ addEventListener('pointermove',e=>{if(drag&&!gyroOn){tx=clamp(drag.tx+(e.clientX
   else if(!gyroOn&&e.pointerType==='mouse'&&!drag){tx=clamp((e.clientX/innerWidth-.5)*LIM*1.6,LIM);ty=clamp(-(e.clientY/innerHeight-.5)*LIM,LIM)}});
 addEventListener('pointerup',()=>drag=null);
 let t0=0;(function loop(t){cx+=(tx-cx)*.08;cy+=(ty-cy)*.08;
-  const fl=Math.sin(t/1800)*5;
-  $('#rig').style.transform=`translateY(${fl}px) rotateY(${cx}deg) rotateX(${cy}deg) translateX(${cx*-4}px)`;requestAnimationFrame(loop)})(0);
+  const fl=Math.sin(t/1800)*6;
+  $('#rig').style.transform=`translateY(${fl}px) rotateY(${cx}deg) rotateX(${cy}deg) translateX(${cx*-4}px) translateZ(${Math.abs(cx)*2}px)`;
+  $('#floor').style.transform=`rotateY(${cx}deg) rotateX(${90+cy}deg) translateZ(300px)`;
+  requestAnimationFrame(loop)})(0);
 
 /* ===== INÍCIO ===== */
 renderFriends();renderServer();
