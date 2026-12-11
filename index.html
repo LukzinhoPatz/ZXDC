@@ -99,6 +99,7 @@ input{font:inherit;color:inherit;border:0;outline:0;background:none;touch-action
   <h1>Entrar com seu bot</h1>
   <p class="sub">Cole o token do bot (Developer Portal → sua aplicação → Bot → Reset Token). Ele fica só nesta aba e nunca é salvo no arquivo.</p>
   <input id="botToken" type="password" placeholder="Token do bot" autocomplete="off">
+  <input id="px" placeholder="Endereço do relay (opcional)" autocomplete="off">
   <button class="btn blue" id="botGo">Entrar</button>
   <p class="fine">No Developer Portal, em Bot, ative <b>Message Content Intent</b> e <b>Server Members Intent</b>. Nunca cole o token em outro site.</p>
   <p class="fine" id="hostWarn" hidden style="color:#f0b232">Este link dentro do Claude bloqueia a conexão com o Discord. Abra o arquivo pelo seu GitHub Pages ou outro site seu.</p>
@@ -164,7 +165,12 @@ const S={srv:0,ch:null,cn:'',dm:null,mode:'S',uo:false,q:''};
 try{F=JSON.parse(localStorage.getItem('dmc')||'[]').map(f=>({...f,un:0,last:'',t:''}))}catch(e){}
 const saveF=()=>{try{localStorage.setItem('dmc',JSON.stringify(F.map(({id,n,dmId,img})=>({id,n,dmId,img}))))}catch(e){}};
 
-async function api(p,o={}){const r=await fetch('https://discord.com/api/v10'+p,{...o,headers:{Authorization:'Bot '+BOT.token,'Content-Type':'application/json'}}).catch(()=>{throw new Error('o Discord não respondeu a esta chamada (rede ou bloqueio do navegador)')});
+let PX='';try{PX=localStorage.getItem('px')||''}catch(e){}
+const HOSTS=['https://discord.com/api/v10','https://canary.discord.com/api/v10','https://ptb.discord.com/api/v10','https://discordapp.com/api/v10'];let hi=0;
+async function api(p,o={}){let r=null;
+  const list=PX?[PX]:HOSTS.slice(hi).concat(HOSTS.slice(0,hi));
+  for(const h of list){try{r=await fetch(h+p,{...o,headers:{Authorization:'Bot '+BOT.token,'Content-Type':'application/json'}});hi=Math.max(0,HOSTS.indexOf(h));break}catch(e){}}
+  if(!r)throw new Error('o Discord não respondeu a esta chamada (rede ou bloqueio do navegador)');
   if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error(r.status+(m?' · '+m:''))}
   return r.status===204?null:r.json()}
 const nm=m=>({id:m.id,w:m.author.global_name||m.author.username,img:avUrl(m.author),aid:m.author.id,
@@ -180,12 +186,13 @@ $('#botGo').onclick=()=>login($('#botToken').value.trim());
 $('#botToken').onkeydown=e=>e.key==='Enter'&&$('#botGo').click();
 if(/claudeusercontent\.com$/.test(location.hostname))$('#hostWarn').hidden=false;
 async function login(tok,silent){if(!tok){toast('Cole o token do bot');return}
+  PX=$('#px').value.trim().replace(/\/+$/,'');try{localStorage.setItem('px',PX)}catch(e){}
   BOT={token:tok};
   try{const u=await api('/users/@me');BOT.id=u.id;me={name:u.global_name||u.username,id:u.id,img:avUrl(u)};
     const g=await api('/users/@me/guilds');
     sv=g.map(x=>({n:x.name,id:x.id,un:0,cats:null,icon:x.icon?`https://cdn.discordapp.com/icons/${x.id}/${x.icon}.png?size=96`:null}));
     try{sessionStorage.setItem('tk',tok)}catch(e){}
-    $('#login').remove();rF();rS();gw(37377);toast('Conectado como '+me.name);
+    $('#login').remove();rF();rS();gw(37379);toast('Conectado como '+me.name);
     if(sv.length)loadGuild(0);
     F.forEach(f=>loadLast(f))}
   catch(e){BOT=null;if(!silent)toast('Não conectou: '+e.message+'. Confira o token e abra por um site seu (não dentro do Claude).')}}
@@ -198,9 +205,10 @@ function gw(intents){if(!BOT)return;ws=new WebSocket('wss://gateway.discord.gg/?
     if(p.op===10){clearInterval(hb);hb=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({op:1,d:seq})),p.d.heartbeat_interval);
       ws.send(JSON.stringify({op:2,d:{token:BOT.token,intents,properties:{os:'web',browser:'discord-vr',device:'discord-vr'}}}))}
     else if(p.op===0&&p.t==='MESSAGE_CREATE')onMsg(p.d,!p.d.guild_id);
+    else if(p.op===0&&p.t==='GUILD_MEMBERS_CHUNK')onChunk(p.d)
     else if(p.op===0&&p.t==='GUILD_CREATE')onGuild(p.d)};
   ws.onclose=ev=>{clearInterval(hb);if(!BOT)return;
-    if(ev.code===4014&&(intents&32768)){alert('O Discord recusou o Message Content Intent para ESTE token. Abra o Developer Portal na mesma aplicação em que você gerou o token, vá em Bot, ligue Message Content Intent e toque em Save Changes. Enquanto isso o app funciona sem ler o texto dos servidores.');gw(intents&~32768)}
+    if(ev.code===4014&&(intents&32768)){alert('O Discord recusou o Message Content Intent para ESTE token. Abra o Developer Portal na mesma aplicação em que você gerou o token, vá em Bot, ligue Message Content Intent e toque em Save Changes. Enquanto isso o app funciona sem ler o texto dos servidores.');gw(intents&~32770)}
     else if(ev.code===4004)toast('Token recusado pelo Discord.');
     else setTimeout(()=>gw(intents),4000)}}
 function onMsg(d,dm){const m=nm(d),c=d.channel_id;
@@ -269,10 +277,14 @@ async function loadGuild(i){const s=sv[i];rS();
 async function selChan(id,n){S.ch=id;S.cn=n;U[id]=0;calcUn();rS();$('#sMsgs').innerHTML='<p class="empty" style="margin:auto">Carregando…</p>';
   try{(await api(`/channels/${id}/messages?limit=50`)).reverse().forEach(m=>addM(id,nm(m)))}catch(e){toast('Não consegui ler # '+n+': '+e.message)}
   if(S.ch===id)drawM('#sMsgs',id,true)}
-$('#bMem').onclick=async()=>{const el=$('#mem');el.classList.toggle('open');const s=sv[S.srv];if(!s||!el.classList.contains('open'))return;
+function drawMem(l){$('#mem').innerHTML=`<div class="cat">Membros — ${l.length}</div>`+l.map(x=>{const n=x.user.global_name||x.user.username;return `<div class="mi">${av(n,avUrl(x.user),'s')}<span>${esc(n)}</span></div>`}).join('')}
+function onChunk(d){const s=sv[S.srv];if(s&&s.id===d.guild_id)drawMem(d.members)}
+async function restMem(s){try{drawMem(await api(`/guilds/${s.id}/members?limit=100`))}catch(e){$('#mem').innerHTML='<p class="empty">Não consegui listar os membros: '+esc(e.message)+'</p>'}}
+$('#bMem').onclick=()=>{const el=$('#mem');el.classList.toggle('open');const s=sv[S.srv];if(!s||!el.classList.contains('open'))return;
   el.innerHTML='<p class="empty">Carregando…</p>';
-  try{const l=await api(`/guilds/${s.id}/members?limit=100`);el.innerHTML=`<div class="cat">Membros — ${l.length}</div>`+l.map(x=>{const n=x.user.global_name||x.user.username;return `<div class="mi">${av(n,avUrl(x.user),'s')}<span>${esc(n)}</span></div>`}).join('')}
-  catch(e){el.innerHTML='<p class="empty">Não consegui listar os membros: '+esc(e.message)+'</p>'}};
+  if(ws&&ws.readyState===1){ws.send(JSON.stringify({op:8,d:{guild_id:s.id,query:'',limit:100}}));
+    setTimeout(()=>{if(el.classList.contains('open')&&el.textContent.includes('Carregando'))restMem(s)},3000)}
+  else restMem(s)};
 
 /* ===== ENVIAR ===== */
 async function send(inp,c,dm){const t=inp.value.trim();if(!t)return;if(!c){toast('Selecione um canal primeiro');return}inp.value='';
@@ -331,7 +343,7 @@ addEventListener('pointerup',()=>drag=null);
   requestAnimationFrame(loop)})();
 
 /* ===== INÍCIO ===== */
-rF();
+rF();$('#px').value=PX;
 try{const t=sessionStorage.getItem('tk');if(t)login(t,true)}catch(e){}
 </script>
 </body></html>
