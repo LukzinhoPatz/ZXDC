@@ -164,7 +164,7 @@ const S={srv:0,ch:null,cn:'',dm:null,mode:'S',uo:false,q:''};
 try{F=JSON.parse(localStorage.getItem('dmc')||'[]').map(f=>({...f,un:0,last:'',t:''}))}catch(e){}
 const saveF=()=>{try{localStorage.setItem('dmc',JSON.stringify(F.map(({id,n,dmId,img})=>({id,n,dmId,img}))))}catch(e){}};
 
-async function api(p,o={}){const r=await fetch('https://discord.com/api/v10'+p,{...o,headers:{Authorization:'Bot '+BOT.token,'Content-Type':'application/json'}});
+async function api(p,o={}){const r=await fetch('https://discord.com/api/v10'+p,{...o,headers:{Authorization:'Bot '+BOT.token,'Content-Type':'application/json'}}).catch(()=>{throw new Error('o Discord não respondeu a esta chamada (rede ou bloqueio do navegador)')});
   if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error(r.status+(m?' · '+m:''))}
   return r.status===204?null:r.json()}
 const nm=m=>({id:m.id,w:m.author.global_name||m.author.username,img:avUrl(m.author),aid:m.author.id,
@@ -198,7 +198,7 @@ function gw(intents){if(!BOT)return;ws=new WebSocket('wss://gateway.discord.gg/?
     if(p.op===10){clearInterval(hb);hb=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({op:1,d:seq})),p.d.heartbeat_interval);
       ws.send(JSON.stringify({op:2,d:{token:BOT.token,intents,properties:{os:'web',browser:'discord-vr',device:'discord-vr'}}}))}
     else if(p.op===0&&p.t==='MESSAGE_CREATE')onMsg(p.d,!p.d.guild_id);
-    else if(p.op===0&&p.t==='GUILD_CREATE'&&!sv.some(x=>x.id===p.d.id)){sv.push({n:p.d.name,id:p.d.id,un:0,cats:null,icon:p.d.icon?`https://cdn.discordapp.com/icons/${p.d.id}/${p.d.icon}.png?size=96`:null});rS()}};
+    else if(p.op===0&&p.t==='GUILD_CREATE')onGuild(p.d)};
   ws.onclose=ev=>{clearInterval(hb);if(!BOT)return;
     if(ev.code===4014&&(intents&32768)){alert('O Discord recusou o Message Content Intent para ESTE token. Abra o Developer Portal na mesma aplicação em que você gerou o token, vá em Bot, ligue Message Content Intent e toque em Save Changes. Enquanto isso o app funciona sem ler o texto dos servidores.');gw(intents&~32768)}
     else if(ev.code===4004)toast('Token recusado pelo Discord.');
@@ -249,15 +249,22 @@ $('#rail').onclick=e=>{if(e.target.closest('[data-inv]')){window.open(`https://d
   if(e.target.closest('[data-h]')){S.dm=null;show('S');rF();return}
   const b=e.target.closest('.si');if(!b)return;S.srv=+b.dataset.s;S.ch=null;S.cn='';$('#sMsgs').innerHTML='';$('#mem').classList.remove('open');loadGuild(S.srv)};
 $('#chs').onclick=e=>{const b=e.target.closest('.ch');if(b)selChan(b.dataset.id,b.dataset.n)};
+function mkCats(ch){const cm={},no=[];
+  ch.filter(c=>c.type===4).forEach(c=>cm[c.id]={n:c.name,p:c.position,l:[]});
+  ch.filter(c=>c.type===0||c.type===5).sort((a,b)=>a.position-b.position).forEach(c=>{const it=[c.name,c.id];c.parent_id&&cm[c.parent_id]?cm[c.parent_id].l.push(it):no.push(it)});
+  const r=[];if(no.length)r.push(['Canais',no]);
+  Object.values(cm).sort((a,b)=>a.p-b.p).forEach(c=>c.l.length&&r.push([c.n,c.l]));
+  return r.length?r:[['Canais',[]]]}
+const hasCh=s=>s.cats&&s.cats.some(c=>c[1].length);
+function onGuild(d){let s=sv.find(x=>x.id===d.id);
+  if(!s){s={n:d.name,id:d.id,un:0,cats:null,icon:d.icon?`https://cdn.discordapp.com/icons/${d.id}/${d.icon}.png?size=96`:null};sv.push(s)}
+  if(d.channels&&d.channels.length){s.cats=mkCats(d.channels);s.err=null}
+  if(sv[S.srv]===s&&!S.ch){const f=hasCh(s)&&s.cats.flatMap(c=>c[1])[0];if(f)selChan(f[1],f[0]);else rS()}else rS()}
 async function loadGuild(i){const s=sv[i];rS();
-  if(!s.cats){try{const ch=await api(`/guilds/${s.id}/channels`);const cm={},no=[];
-    ch.filter(c=>c.type===4).forEach(c=>cm[c.id]={n:c.name,p:c.position,l:[]});
-    ch.filter(c=>c.type===0||c.type===5).sort((a,b)=>a.position-b.position).forEach(c=>{const it=[c.name,c.id];c.parent_id&&cm[c.parent_id]?cm[c.parent_id].l.push(it):no.push(it)});
-    s.cats=[];if(no.length)s.cats.push(['Canais',no]);
-    Object.values(cm).sort((a,b)=>a.p-b.p).forEach(c=>c.l.length&&s.cats.push([c.n,c.l]));
-    if(!s.cats.length)s.cats=[['Canais',[]]]}
-   catch(e){s.cats=[['Canais',[]]];s.err=e.message}}
-  if(i!==S.srv)return;const first=s.cats.flatMap(c=>c[1])[0];
+  for(let t=0;t<2&&!hasCh(s);t++){
+    try{s.cats=mkCats(await api(`/guilds/${s.id}/channels`));s.err=null}catch(e){s.err=e.message;if(t===0)await new Promise(r=>setTimeout(r,1500))}}
+  if(!s.cats)s.cats=[['Canais',[]]];
+  if(i!==S.srv||S.ch)return;const first=s.cats.flatMap(c=>c[1])[0];
   if(first)selChan(first[1],first[0]);else rS()}
 async function selChan(id,n){S.ch=id;S.cn=n;U[id]=0;calcUn();rS();$('#sMsgs').innerHTML='<p class="empty" style="margin:auto">Carregando…</p>';
   try{(await api(`/channels/${id}/messages?limit=50`)).reverse().forEach(m=>addM(id,nm(m)))}catch(e){toast('Não consegui ler # '+n+': '+e.message)}
@@ -265,7 +272,7 @@ async function selChan(id,n){S.ch=id;S.cn=n;U[id]=0;calcUn();rS();$('#sMsgs').in
 $('#bMem').onclick=async()=>{const el=$('#mem');el.classList.toggle('open');const s=sv[S.srv];if(!s||!el.classList.contains('open'))return;
   el.innerHTML='<p class="empty">Carregando…</p>';
   try{const l=await api(`/guilds/${s.id}/members?limit=100`);el.innerHTML=`<div class="cat">Membros — ${l.length}</div>`+l.map(x=>{const n=x.user.global_name||x.user.username;return `<div class="mi">${av(n,avUrl(x.user),'s')}<span>${esc(n)}</span></div>`}).join('')}
-  catch(e){el.innerHTML='<p class="empty">Para listar membros, ative Server Members Intent no Developer Portal (Bot).</p>'}};
+  catch(e){el.innerHTML='<p class="empty">Não consegui listar os membros: '+esc(e.message)+'</p>'}};
 
 /* ===== ENVIAR ===== */
 async function send(inp,c,dm){const t=inp.value.trim();if(!t)return;if(!c){toast('Selecione um canal primeiro');return}inp.value='';
